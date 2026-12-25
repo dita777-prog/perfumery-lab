@@ -1112,7 +1112,7 @@ className={ (matDilutions.length > 0 || ing.sourceFormulaId) ? 'cursor-pointer h
                   ) : (
                     <span
                       className="font-mono text-xs cursor-pointer hover:text-[hsl(183,70%,50%)] hover:underline decoration-dotted"
-                      onClick={() => { setEditingGrams(ing.id); setGramsValue(weighedGramsOf(ing).toFixed(4).replace(".", ",")); }}
+                      onClick={() => { setEditingGrams(ing.id); setGramsValue(weighedGramsOf(ing).toFixed(3).replace(".", ",")); }}
                     >
                       {fmtGrams(weighedGramsOf(ing))}
                     </span>
