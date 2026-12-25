@@ -1,7 +1,7 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient } from "@/lib/queryClient";
 import { useState, useRef, useEffect, useCallback, useMemo } from "react";
-import { Plus, Copy, Scale, AlertTriangle, Pencil, Tag, Trash2, ChevronDown, ArrowLeft, Info, Archive, FlaskConical } from "lucide-react";
+import { Plus, Copy, Scale, AlertTriangle, Pencil, Tag, Trash2, ChevronDown, ArrowLeft, Info, Archive, FlaskConical, GitBranch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,6 +14,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { useToast } from "@/hooks/use-toast";
 import { useCollapsed } from "@/lib/collapsed";
 import { CategoryHeader, CollapseAllButtons } from "@/components/category-header";
+import { FormulaVersions } from "@/components/formula-versions";
 import { fmtNum, fmtGrams, fmtPercent, postJson, patchJson, deleteJson, recalcPercents, calcPyramidBreakdown, scaleToTotalWeight, scaleByFactor, scaleToAbsolutePercent, scalePercentByFactor, isSolventIngredient, calcConcentratePercent, splitAromaticSolventMass, formulaSolventGrams } from "@/lib/api";
 import { neatGramsOf, weighedGramsOf, dilutionSolventGrams, neatMultiplierFor, stockDeductionGrams } from "@/lib/dilution";
 
@@ -88,6 +89,7 @@ function generateBatchLabel(formulaName: string, existingBatches: any[]): string
 export default function FormulasPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [viewingMaterialId, setViewingMaterialId] = useState<string | null>(null);
+  const [versionsId, setVersionsId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [showCatManager, setShowCatManager] = useState(false);
   const [filter, setFilter] = useState("");
@@ -140,6 +142,16 @@ export default function FormulasPage() {
   const folded = (key: string) => !q && collapsedCats.isCollapsed(key);
 
   const selected = formulas.find((f: any) => f.id === selectedId);
+
+  if (versionsId) {
+    return (
+      <FormulaVersions
+        formulaId={versionsId}
+        onBack={() => setVersionsId(null)}
+        onOpenFormula={(id) => { setSelectedId(id); setViewingMaterialId(null); setVersionsId(null); }}
+      />
+    );
+  }
 
   return (
     <div className="panel-layout h-full">
@@ -201,7 +213,7 @@ export default function FormulasPage() {
       </div>
 
       <div className={`flex-1 overflow-y-auto ${selectedId ? '' : 'hidden md:block'}`}>
-        {viewingMaterialId ? <MaterialCardView materialId={viewingMaterialId} onBack={() => setViewingMaterialId(null)} /> : selected ? <><button onClick={() => setSelectedId(null)} className="md:hidden flex items-center gap-1 pl-14 md:pl-3 pr-3 pt-3 text-sm text-muted-foreground"><ArrowLeft size={16} /> Back</button><FormulaDetail formula={selected} onBack={() => setSelectedId(null)} onMaterialClick={(id: string) => setViewingMaterialId(id)} onSelectFormula={(id: string) => { setSelectedId(id); setViewingMaterialId(null); }} /></> : (
+        {viewingMaterialId ? <MaterialCardView materialId={viewingMaterialId} onBack={() => setViewingMaterialId(null)} /> : selected ? <><button onClick={() => setSelectedId(null)} className="md:hidden flex items-center gap-1 pl-14 md:pl-3 pr-3 pt-3 text-sm text-muted-foreground"><ArrowLeft size={16} /> Back</button><FormulaDetail formula={selected} onBack={() => setSelectedId(null)} onMaterialClick={(id: string) => setViewingMaterialId(id)} onSelectFormula={(id: string) => { setSelectedId(id); setViewingMaterialId(null); }} onShowVersions={() => setVersionsId(selected.id)} /></> : (
           <div className="flex items-center justify-center h-full text-muted-foreground text-sm">Select a formula</div>
         )}
               </div>
@@ -241,7 +253,7 @@ export default function FormulasPage() {
 }
 
 // ─── Formula Detail ─────────────────────────────────────────────
-function FormulaDetail({ formula, onBack, onMaterialClick, onSelectFormula }: { formula: any; onBack?: () => void; onMaterialClick?: (id: string) => void; onSelectFormula?: (id: string) => void }) {
+function FormulaDetail({ formula, onBack, onMaterialClick, onSelectFormula, onShowVersions }: { formula: any; onBack?: () => void; onMaterialClick?: (id: string) => void; onSelectFormula?: (id: string) => void; onShowVersions?: () => void }) {
   const { toast } = useToast();
   const [showScale, setShowScale] = useState(false);
   const [showDupDialog, setShowDupDialog] = useState(false);
@@ -493,7 +505,7 @@ function FormulaDetail({ formula, onBack, onMaterialClick, onSelectFormula }: { 
 
   return (
     <div className="p-6 max-w-4xl">
-      <div className="flex items-start justify-between mb-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div>
 
                   {/* Status switcher */}
@@ -605,7 +617,7 @@ updateStatusMut.mutate({ status: newStatus });
             </Select>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             size="sm"
             variant="outline"
@@ -620,6 +632,9 @@ updateStatusMut.mutate({ status: newStatus });
           </Button>
           <Button size="sm" variant="outline" onClick={() => setShowDupDialog(true)} data-testid="button-duplicate">
             <Copy size={14} className="mr-1" /> Duplicate
+          </Button>
+          <Button size="sm" variant="outline" onClick={onShowVersions} data-testid="button-versions">
+            <GitBranch size={14} className="mr-1" /> Versions
           </Button>
         </div>
       </div>
