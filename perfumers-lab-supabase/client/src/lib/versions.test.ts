@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
-  composeFormula, countStatuses, diffCompositions, familyOf, layoutTree, rootIdOf, totalNeat, totalWeighed,
+  composeFormula, countStatuses, diffCompositions, familyOf, layoutTree, rootIdOf, totalNeat, totalWeighed, unstatedFormulaIds, withNeatGrams,
   type CompositionContext, type IngredientRow,
 } from "./versions";
+import { neatGramsForWeight } from "./dilution";
 
 const ing = (formulaId: string, materialId: string | null, grams: number, extra: Partial<IngredientRow> = {}): IngredientRow =>
   ({ formulaId, materialId, gramsAsWeighed: String(grams), ...extra });
@@ -70,6 +71,37 @@ describe("composeFormula", () => {
   it("keeps circular and empty nested formulas as one row", () => {
     const f = composeFormula("a", ctx([ing("a", null, 1, { sourceFormulaId: "a" }), ing("a", null, 2, { sourceFormulaId: "none" })]));
     expect(Array.from(f.keys())).toEqual(["f:a", "f:none"]);
+  });
+});
+
+describe("withNeatGrams", () => {
+  const neat = (rows: IngredientRow[], all: IngredientRow[] = []) => withNeatGrams(rows, ctx(all)).map((r) => Number(r.neatGrams));
+
+  it("fills missing and corrects outdated pure mass from the dilution", () => {
+    expect(neat([ing("a", "x", 0.2, { dilutionId: "d10" }), ing("a", "x", 0.005, { dilutionId: "d10", neatGrams: "0.000" })]))
+      .toEqual([expect.closeTo(0.02), expect.closeTo(0.0005)]);
+  });
+
+  it("keeps the stored strength of a material without a dilution", () => {
+    expect(neat([ing("a", "x", 2, { neatGrams: "1" }), ing("a", "x", 2)])).toEqual([1, 2]);
+  });
+
+  it("takes an unstated nested formula from its own recipe, solvents excluded", () => {
+    const base = [ing("base", "x", 1, { dilutionId: "d10" }), ing("base", "dpg", 1)];
+    const rows = [ing("a", null, 1, { sourceFormulaId: "base" }), ing("a", null, 1, { sourceFormulaId: "base", neatGrams: "1" })];
+    expect(neat(rows, base)).toEqual([expect.closeTo(0.05), 1]);
+    expect(unstatedFormulaIds(rows, [])).toEqual(["base"]);
+    // the comparison screen has to agree with the detail
+    expect(totalNeat(composeFormula("a", ctx([...base, ...rows])))).toBeCloseTo(1.05);
+  });
+});
+
+describe("neatGramsForWeight", () => {
+  it("keeps strength when only the weight changes", () => {
+    const d = [{ id: "d10", dilutionPercent: "10" }];
+    expect(neatGramsForWeight({ gramsAsWeighed: "2", neatGrams: "1" }, 4, d)).toBe(2);
+    expect(neatGramsForWeight({ gramsAsWeighed: "2", neatGrams: "9", dilutionId: "d10" }, 4, d)).toBeCloseTo(0.4);
+    expect(neatGramsForWeight({ gramsAsWeighed: "0", neatGrams: "0" }, 4, d)).toBe(4);
   });
 });
 

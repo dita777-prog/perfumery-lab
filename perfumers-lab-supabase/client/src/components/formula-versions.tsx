@@ -3,45 +3,13 @@ import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowLeftRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { supabase } from "@/lib/supabase";
+import { fetchIngredients, groupByFormula } from "@/lib/ingredients";
 import { cn } from "@/lib/utils";
 import {
   NODE_HEIGHT, SAME_LIMIT, composeFormula, countStatuses, diffCompositions, familyOf, layoutTree, rootIdOf,
   totalNeat, totalWeighed,
   type Composition, type DiffRow, type DiffStatus, type FormulaNode, type IngredientRow,
 } from "@/lib/versions";
-
-const PAGE = 1000; // Supabase returns at most 1000 rows per request
-
-/** Ingredients of the given formulas and of every formula nested in them. */
-async function fetchIngredients(ids: string[]): Promise<IngredientRow[]> {
-  const done = new Set<string>();
-  const rows: IngredientRow[] = [];
-  let pending = ids;
-  while (pending.length > 0) {
-    pending.forEach((id) => done.add(id));
-    const batch: IngredientRow[] = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await supabase
-        .from("formula_ingredients")
-        .select("id, formula_id, material_id, source_formula_id, dilution_id, grams_as_weighed, neat_grams, pyramid_role")
-        .in("formula_id", pending)
-        .order("id")
-        .range(from, from + PAGE - 1);
-      if (error) throw new Error(`Formula ingredients: ${error.message}`);
-      for (const r of data ?? []) {
-        batch.push({
-          formulaId: r.formula_id, materialId: r.material_id, sourceFormulaId: r.source_formula_id, dilutionId: r.dilution_id,
-          gramsAsWeighed: r.grams_as_weighed, neatGrams: r.neat_grams, pyramidRole: r.pyramid_role,
-        });
-      }
-      if ((data ?? []).length < PAGE) break;
-    }
-    rows.push(...batch);
-    pending = Array.from(new Set(batch.map((r) => r.sourceFormulaId).filter((id): id is string => !!id && !done.has(id))));
-  }
-  return rows;
-}
 
 const nf = (digits: number) => new Intl.NumberFormat("cs-CZ", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 const nf2 = nf(2);
@@ -134,12 +102,7 @@ export function FormulaVersions({ formulaId, onBack, onOpenFormula }: {
   const compositions = useMemo(() => {
     const out = new Map<string, Composition>();
     if (!rows) return out;
-    const ingredientsByFormula = new Map<string, IngredientRow[]>();
-    for (const r of rows) {
-      const list = ingredientsByFormula.get(r.formulaId);
-      if (list) list.push(r);
-      else ingredientsByFormula.set(r.formulaId, [r]);
-    }
+    const ingredientsByFormula = groupByFormula(rows);
     for (const id of ids) out.set(id, composeFormula(id, { ingredientsByFormula, materials, dilutions }));
     return out;
   }, [rows, ids, materials, dilutions]);

@@ -81,7 +81,7 @@ async function supabaseQueryFromKey(queryKey: readonly unknown[]): Promise<any> 
   // === Simple table queries ===
   const tableMap: Record<string, { table: string; order?: [string, { ascending: boolean }] }> = {
     "/api/olfactive-families": { table: "olfactive_families", order: ["sort_order", { ascending: true }] },
-    "/api/formula-categories": { table: "formula_categories", order: ["sort_order", { ascending: true }] },
+    "/api/formula-categories": { table: "formula_categories", order: ["name", { ascending: true }] },
     "/api/suppliers": { table: "suppliers", order: ["created_at", { ascending: false }] },
     "/api/materials": { table: "materials", order: ["name", { ascending: true }] },
     "/api/wishlist-materials": { table: "wishlist_materials", order: ["name", { ascending: true }] },
@@ -117,6 +117,11 @@ async function supabaseQueryFromKey(queryKey: readonly unknown[]): Promise<any> 
     }
     const { data, error } = await query;
     throwSupabaseError(error, mapping.table);
+    // Alphabetical regardless of letter case, which the database order is not.
+    if (path === "/api/formula-categories") {
+      return toCamelCase(data).sort((a: any, b: any) =>
+        (a.name || "").trim().localeCompare((b.name || "").trim(), undefined, { sensitivity: "base", numeric: true }));
+    }
     return toCamelCase(data);
   }
 

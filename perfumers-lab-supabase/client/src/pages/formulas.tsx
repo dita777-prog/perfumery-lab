@@ -16,7 +16,8 @@ import { useCollapsed } from "@/lib/collapsed";
 import { CategoryHeader, CollapseAllButtons } from "@/components/category-header";
 import { FormulaVersions } from "@/components/formula-versions";
 import { fmtNum, fmtGrams, fmtPercent, postJson, patchJson, deleteJson, recalcPercents, calcPyramidBreakdown, scaleToTotalWeight, scaleByFactor, scaleToAbsolutePercent, scalePercentByFactor, isSolventIngredient, calcConcentratePercent, splitAromaticSolventMass, formulaSolventGrams } from "@/lib/api";
-import { neatGramsOf, weighedGramsOf, dilutionSolventGrams, neatMultiplierFor, stockDeductionGrams } from "@/lib/dilution";
+import { useFormulaIngredients } from "@/lib/ingredients";
+import { neatGramsForWeight, neatGramsOf, weighedGramsOf, dilutionSolventGrams, neatMultiplierFor, stockDeductionGrams } from "@/lib/dilution";
 
 /** Coerce any value to a string safely (Supabase NUMERIC can return as number or string). */
 /** Oldest purchase first (purchase date, then creation time). */
@@ -265,7 +266,7 @@ function FormulaDetail({ formula, onBack, onMaterialClick, onSelectFormula, onSh
   const [notesText, setNotesText] = useState(formula.formulaNotes || "");
   const [targetConcInput, setTargetConcInput] = useState<string>(asString(formula.intendedConcentrationPercent));
 
-  const { data: ingredients = [] } = useQuery<any[]>({ queryKey: ["/api/formulas", formula.id, "ingredients"] });
+  const ingredients = useFormulaIngredients(formula.id);
     const nameInputRef = useRef<HTMLInputElement>(null);
   const { data: materials = [] } = useQuery<any[]>({ queryKey: ["/api/materials"] });
   const { data: families = [] } = useQuery<any[]>({ queryKey: ["/api/olfactive-families"] });
@@ -993,10 +994,9 @@ function IngredientTable({ formulaId, enriched, ingredients, materials, material
     const g = parseEuroInput(gramsValue);
     if (isNaN(g) || g < 0) return;
     const ing = ingredients.find((i: any) => i.id === ingId);
-    const neatMult = neatMultiplierFor(ing, dilutions);
     updateIngMut.mutate({
       id: ingId,
-      data: { gramsAsWeighed: String(g), neatGrams: String(g * neatMult) }
+      data: { gramsAsWeighed: String(g), neatGrams: String(neatGramsForWeight(ing, g, dilutions)) }
     });
     setEditingGrams(null);
   }
@@ -1224,7 +1224,7 @@ function ChangeRawMaterialDialog({ ing, materials, allFormulas, formulaId, onClo
   });
   function handleSave() {
     if (!sourceId) return;
-    mutation.mutate({ id: ing.id, data: { sourceType, materialId: sourceType === "material" ? sourceId : null, sourceFormulaId: sourceType === "formula" ? sourceId : null, dilutionId: null } });
+    mutation.mutate({ id: ing.id, data: { sourceType, materialId: sourceType === "material" ? sourceId : null, sourceFormulaId: sourceType === "formula" ? sourceId : null, dilutionId: null, neatGrams: String(weighedGramsOf(ing)) } });
   }
     const { data: families = [] } = useQuery({ queryKey: ["/api/olfactive-families"] });
   const options = sourceType === "material" ? materials : allFormulas;

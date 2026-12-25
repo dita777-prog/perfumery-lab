@@ -255,16 +255,16 @@ export function scaleToTotalWeight(ingredients: any[], targetWeight: number) {
   const factor = targetWeight / currentTotal;
   return ingredients.map(i => ({
     ...i,
-    gramsAsWeighed: String((parseFloat(i.gramsAsWeighed || "0") * factor).toFixed(3)),
-    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(3)),
+    gramsAsWeighed: String((parseFloat(i.gramsAsWeighed || "0") * factor).toFixed(4)),
+    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(6)),
   }));
 }
 
 export function scaleByFactor(ingredients: any[], factor: number) {
   return ingredients.map(i => ({
     ...i,
-    gramsAsWeighed: String((parseFloat(i.gramsAsWeighed || "0") * factor).toFixed(3)),
-    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(3)),
+    gramsAsWeighed: String((parseFloat(i.gramsAsWeighed || "0") * factor).toFixed(4)),
+    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(6)),
   }));
 }
 
@@ -289,8 +289,8 @@ export function scaleToAbsolutePercent<T extends SolventIngredient>(
       const factor = isSolventIngredient(i, materials) ? solventFactor : aromaticFactor;
       return {
         ...i,
-        gramsAsWeighed: String((parseFloat((i.gramsAsWeighed ?? "0") as string) * factor).toFixed(3)),
-        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * factor).toFixed(3)),
+        gramsAsWeighed: String((parseFloat((i.gramsAsWeighed ?? "0") as string) * factor).toFixed(4)),
+        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * factor).toFixed(6)),
       };
     }),
     concentrateWeight,
@@ -317,8 +317,8 @@ export function scalePercentByFactor<T extends SolventIngredient>(
       const f = isSolventIngredient(i, materials) ? solventFactor : aromaticFactor;
       return {
         ...i,
-        gramsAsWeighed: String((parseFloat((i.gramsAsWeighed ?? "0") as string) * f).toFixed(3)),
-        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * f).toFixed(3)),
+        gramsAsWeighed: String((parseFloat((i.gramsAsWeighed ?? "0") as string) * f).toFixed(4)),
+        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * f).toFixed(6)),
       };
     }),
     concentrateWeight,

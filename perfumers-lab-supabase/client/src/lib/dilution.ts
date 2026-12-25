@@ -8,10 +8,10 @@
  *     is applied. Equal to gramsAsWeighed for a neat (100%) ingredient.
  *
  * A dilution pointer (ing.dilutionId) references material_dilutions, which
- * stores a neatMultiplier (= dilutionPercent / 100). neatGrams is persisted
- * at the row level whenever gramsAsWeighed or dilutionId changes, so the
- * two fields stay in sync and do not need to be recomputed from the dilution
- * each time they're read.
+ * stores a neatMultiplier (= dilutionPercent / 100). neatGrams is persisted at
+ * the row level, but rows written outside the app can miss it or hold a rounded
+ * or outdated value. Screens therefore pass rows through withNeatGrams (see
+ * versions.ts) first, which lets the dilution on the row decide.
  */
 
 export type DilutionLike = { id: string; neatMultiplier?: string | null; dilutionPercent?: string | null };
@@ -57,6 +57,32 @@ export function neatMultiplierFor(
   const pct = parseFloat(String(dil.dilutionPercent ?? ""));
   if (Number.isFinite(pct) && pct > 0) return pct / 100;
   return 1;
+}
+
+/**
+ * Pure mass as the row itself states it: weighed × dilution when a dilution is
+ * set, otherwise the stored neatGrams. Null when the row says neither.
+ */
+export function statedNeatGrams(
+  ing: IngredientLike | null | undefined,
+  dilutions: DilutionLike[] | null | undefined,
+): number | null {
+  if (ing?.dilutionId && (dilutions || []).some((d) => d.id === ing.dilutionId)) {
+    return weighedGramsOf(ing) * neatMultiplierFor(ing, dilutions);
+  }
+  const stored = parseFloat(String(ing?.neatGrams ?? ""));
+  return Number.isFinite(stored) ? stored : null;
+}
+
+/** Pure mass after the weighed mass changes, keeping the row's current strength. */
+export function neatGramsForWeight(
+  ing: IngredientLike | null | undefined,
+  newWeighed: number,
+  dilutions: DilutionLike[] | null | undefined,
+): number {
+  const weighed = weighedGramsOf(ing);
+  if (ing?.dilutionId || weighed <= 0) return newWeighed * neatMultiplierFor(ing, dilutions);
+  return newWeighed * (neatGramsOf(ing) / weighed);
 }
 
 /**

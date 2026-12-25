@@ -6,6 +6,20 @@ let supabase;
 const SERVER_INFO = { name: 'perfumery-lab', version: '1.0.0' };
 const PROTOCOL_VERSION = '2025-03-26';
 
+// Pure mass of a row: weighed grams times its dilution, or the weighed mass when undiluted.
+async function neatFromDilution(gramsAsWeighed, dilutionId) {
+  const grams = Number(gramsAsWeighed) || 0;
+  if (!dilutionId) return grams;
+  const { data, error } = await supabase
+    .from('material_dilutions')
+    .select('dilution_percent')
+    .eq('id', dilutionId)
+    .single();
+  if (error) throw new Error(error.message);
+  const percent = Number(data.dilution_percent);
+  return percent > 0 ? (grams * percent) / 100 : grams;
+}
+
 function genId() {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
@@ -180,7 +194,7 @@ async function callTool(name, args) {
         source_formula_id: args.source_formula_id || null,
         dilution_id: args.dilution_id || null,
         grams_as_weighed: String(args.grams_as_weighed ?? 0),
-        neat_grams: String(args.neat_grams ?? args.grams_as_weighed ?? 0),
+        neat_grams: String(args.neat_grams ?? (await neatFromDilution(args.grams_as_weighed, args.dilution_id))),
         notes: args.notes || null,
       };
       const { data, error } = await supabase.from('formula_ingredients').insert([payload]).select().single();
@@ -193,7 +207,16 @@ async function callTool(name, args) {
       if (args.neat_grams !== undefined) {
         updates.neat_grams = String(args.neat_grams);
       } else if (args.grams_as_weighed !== undefined) {
-        updates.neat_grams = String(args.grams_as_weighed);
+        const { data: row, error: rowError } = await supabase
+          .from('formula_ingredients')
+          .select('dilution_id, grams_as_weighed, neat_grams')
+          .eq('id', args.ingredient_id)
+          .single();
+        if (rowError) throw new Error(rowError.message);
+        const before = Number(row.grams_as_weighed);
+        // Without a dilution keep the row's strength, e.g. a material bought at 50%.
+        const strength = !row.dilution_id && before > 0 && row.neat_grams !== null ? Number(row.neat_grams) / before : 1;
+        updates.neat_grams = String((await neatFromDilution(args.grams_as_weighed, row.dilution_id)) * strength);
       }
       if (args.notes !== undefined) updates.notes = args.notes;
       const { data, error } = await supabase
