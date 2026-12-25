@@ -1,0 +1,94 @@
+import { describe, it, expect } from "vitest";
+import {
+  composeFormula, countStatuses, diffCompositions, familyOf, layoutTree, rootIdOf, totalNeat, totalWeighed,
+  type CompositionContext, type IngredientRow,
+} from "./versions";
+
+const ing = (formulaId: string, materialId: string | null, grams: number, extra: Partial<IngredientRow> = {}): IngredientRow =>
+  ({ formulaId, materialId, gramsAsWeighed: String(grams), ...extra });
+
+const ctx = (rows: IngredientRow[]): CompositionContext => {
+  const ingredientsByFormula = new Map<string, IngredientRow[]>();
+  for (const r of rows) ingredientsByFormula.set(r.formulaId, [...(ingredientsByFormula.get(r.formulaId) ?? []), r]);
+  return {
+    ingredientsByFormula,
+    materials: [{ id: "dpg", treatAsSolvent: true }, { id: "x", pyramidRole: "top" }, { id: "y" }, { id: "z" }],
+    dilutions: [{ id: "d10", dilutionPercent: "10", name: "10% in EtOH " }],
+  };
+};
+
+describe("diffCompositions", () => {
+  it("classifies added, removed, changed and same rows from grams, ignoring stored percent", () => {
+    const c = ctx([
+      ing("a", "x", 50, { percentInFormula: "99" }), ing("a", "y", 50),
+      ing("b", "x", 20, { percentInFormula: "99" }), ing("b", "z", 80),
+    ]);
+    const rows = diffCompositions(composeFormula("a", c), composeFormula("b", c));
+    expect(countStatuses(rows)).toEqual({ added: 1, removed: 1, changed: 1, same: 0 });
+    expect(rows.find((r) => r.key === "m:x")).toMatchObject({ shareA: 50, shareB: 20, delta: -30 });
+  });
+
+  it("treats the same recipe in another batch size as unchanged", () => {
+    const c = ctx([ing("a", "x", 1), ing("a", "y", 9), ing("b", "x", 54), ing("b", "y", 486)]);
+    expect(countStatuses(diffCompositions(composeFormula("a", c), composeFormula("b", c))).same).toBe(2);
+  });
+
+  it("leaves solvents out of the pure basis", () => {
+    const c = ctx([ing("a", "x", 10), ing("a", "dpg", 90), ing("b", "x", 10)]);
+    const rows = diffCompositions(composeFormula("a", c), composeFormula("b", c), "neat");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ shareA: 100, shareB: 100, status: "same" });
+  });
+
+  it("does not fail on empty formulas", () => {
+    expect(diffCompositions(new Map(), new Map())).toEqual([]);
+  });
+});
+
+describe("composeFormula", () => {
+  it("uses the dilution when stored neatGrams is missing and merges repeated materials", () => {
+    const c = ctx([ing("a", "x", 1, { dilutionId: "d10" }), ing("a", "x", 1, { neatGrams: "1" })]);
+    const f = composeFormula("a", c);
+    expect(f.size).toBe(1);
+    expect(totalWeighed(f)).toBe(2);
+    expect(totalNeat(f)).toBeCloseTo(1.1);
+  });
+
+  it("breaks nested formulas down without diluting them twice", () => {
+    const base = [ing("base", "x", 1, { dilutionId: "d10" }), ing("base", "y", 1, { dilutionId: "d10" })];
+    const f = composeFormula("a", ctx([...base, ing("a", null, 0.5, { sourceFormulaId: "base", dilutionId: "d10" })]));
+    expect(f.get("m:x")).toMatchObject({ weighed: 0.25 });
+    expect(totalNeat(f)).toBeCloseTo(0.05);
+  });
+
+  it("applies the dilution to a nested neat formula", () => {
+    const f = composeFormula("a", ctx([ing("base", "x", 6), ing("a", null, 0.7, { sourceFormulaId: "base", dilutionId: "d10" })]));
+    expect(totalWeighed(f)).toBeCloseTo(0.7);
+    expect(totalNeat(f)).toBeCloseTo(0.07);
+  });
+
+  it("keeps circular and empty nested formulas as one row", () => {
+    const f = composeFormula("a", ctx([ing("a", null, 1, { sourceFormulaId: "a" }), ing("a", null, 2, { sourceFormulaId: "none" })]));
+    expect(Array.from(f.keys())).toEqual(["f:a", "f:none"]);
+  });
+});
+
+describe("version tree", () => {
+  const f = (id: string, parentFormulaId: string | null, createdAt = id) => ({ id, name: id, parentFormulaId, createdAt });
+  it("finds the family and survives missing or circular parents", () => {
+    const all = [f("3", "2"), f("1", null), f("2", "1"), f("9", null), f("8", "gone")];
+    expect(familyOf("3", all).map((x) => x.id)).toEqual(["1", "2", "3"]);
+    expect(familyOf("8", all).map((x) => x.id)).toEqual(["8"]);
+    const loop = new Map([f("p", "q"), f("q", "p")].map((x) => [x.id, x]));
+    expect(rootIdOf("p", loop)).toBe("q");
+    expect(layoutTree(familyOf("p", Array.from(loop.values())), 1000).positions.size).toBeGreaterThan(0);
+  });
+  it("switches to an indented list when the levels do not fit", () => {
+    const all = [f("1", null), f("2", "1"), f("3", "2"), f("4", "1")];
+    const wide = layoutTree(all, 1000);
+    const narrow = layoutTree(all, 360);
+    expect([wide.wide, narrow.wide]).toEqual([true, false]);
+    expect(narrow.positions.size).toBe(4);
+    narrow.positions.forEach((p) => expect(p.x + p.w).toBeLessThanOrEqual(360));
+  });
+});
