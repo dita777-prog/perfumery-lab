@@ -16,7 +16,8 @@ import { useCollapsed } from "@/lib/collapsed";
 import { CategoryHeader, CollapseAllButtons } from "@/components/category-header";
 import { FormulaVersions } from "@/components/formula-versions";
 import { fmtNum, fmtGrams, fmtPercent, postJson, patchJson, deleteJson, recalcPercents, calcPyramidBreakdown, scaleToTotalWeight, scaleByFactor, scaleToAbsolutePercent, scalePercentByFactor, isSolventIngredient, calcConcentratePercent, splitAromaticSolventMass, formulaSolventGrams } from "@/lib/api";
-import { neatGramsOf, weighedGramsOf, dilutionSolventGrams, neatMultiplierFor, stockDeductionGrams } from "@/lib/dilution";
+import { useFormulaIngredients } from "@/lib/ingredients";
+import { neatGramsForWeight, neatGramsOf, weighedGramsOf, dilutionSolventGrams, neatMultiplierFor, stockDeductionGrams } from "@/lib/dilution";
 
 /** Coerce any value to a string safely (Supabase NUMERIC can return as number or string). */
 /** Oldest purchase first (purchase date, then creation time). */
@@ -265,7 +266,7 @@ function FormulaDetail({ formula, onBack, onMaterialClick, onSelectFormula, onSh
   const [notesText, setNotesText] = useState(formula.formulaNotes || "");
   const [targetConcInput, setTargetConcInput] = useState<string>(asString(formula.intendedConcentrationPercent));
 
-  const { data: ingredients = [] } = useQuery<any[]>({ queryKey: ["/api/formulas", formula.id, "ingredients"] });
+  const ingredients = useFormulaIngredients(formula.id);
     const nameInputRef = useRef<HTMLInputElement>(null);
   const { data: materials = [] } = useQuery<any[]>({ queryKey: ["/api/materials"] });
   const { data: families = [] } = useQuery<any[]>({ queryKey: ["/api/olfactive-families"] });
@@ -959,7 +960,7 @@ function IngredientTable({ formulaId, enriched, ingredients, materials, material
   function getIngredientDilutionLabel(ing: any) {
     if (ing.dilutionId) {
       const dil = dilutions.find((d: any) => d.id === ing.dilutionId);
-      return dil ? `${fmtNum(dil.dilutionPercent)}%` : "?";
+      return dil ? `${fmtNum(dil.dilutionPercent, 6)}%` : "?";
     }
       // Default je 100% (NEAT) pro materiály i formuly/accordy
   return "100%";
@@ -993,10 +994,9 @@ function IngredientTable({ formulaId, enriched, ingredients, materials, material
     const g = parseEuroInput(gramsValue);
     if (isNaN(g) || g < 0) return;
     const ing = ingredients.find((i: any) => i.id === ingId);
-    const neatMult = neatMultiplierFor(ing, dilutions);
     updateIngMut.mutate({
       id: ingId,
-      data: { gramsAsWeighed: String(g), neatGrams: String(g * neatMult) }
+      data: { gramsAsWeighed: String(g), neatGrams: String(neatGramsForWeight(ing, g, dilutions)) }
     });
     setEditingGrams(null);
   }
@@ -1081,7 +1081,7 @@ function IngredientTable({ formulaId, enriched, ingredients, materials, material
                     >
                       <option value="__pure__">100% (pure)</option>
                       {matDilutions.map((d: any) => (
-                        <option key={d.id} value={d.id}>{fmtNum(d.dilutionPercent)}%{d.solventName ? ` in ${d.solventName}` : ''}</option>
+                        <option key={d.id} value={d.id}>{fmtNum(d.dilutionPercent, 6)}%{d.solventName ? ` in ${d.solventName}` : ''}</option>
                       ))}
                     </select>
                   ) : (
@@ -1119,8 +1119,8 @@ className={ (matDilutions.length > 0 || ing.sourceFormulaId) ? 'cursor-pointer h
                   )}
                 </td>
 
-                <td className="text-right p-2 font-mono text-xs">{fmtGrams(neatGramsOf(ing))}</td>
-                <td className="text-right p-2 font-mono text-xs">{fmtPercent(ing.percentInFormula)}</td>
+                <td className="text-right p-2 whitespace-nowrap font-mono text-xs">{fmtGrams(neatGramsOf(ing))}</td>
+                <td className="text-right p-2 whitespace-nowrap font-mono text-xs">{fmtPercent(ing.percentInFormula)}</td>
 
                 {/* Sklad — barevný stav zásoby vůči potřebě aktuální šarže */}
                 <td className="text-right p-2 pr-3">
@@ -1224,7 +1224,7 @@ function ChangeRawMaterialDialog({ ing, materials, allFormulas, formulaId, onClo
   });
   function handleSave() {
     if (!sourceId) return;
-    mutation.mutate({ id: ing.id, data: { sourceType, materialId: sourceType === "material" ? sourceId : null, sourceFormulaId: sourceType === "formula" ? sourceId : null, dilutionId: null } });
+    mutation.mutate({ id: ing.id, data: { sourceType, materialId: sourceType === "material" ? sourceId : null, sourceFormulaId: sourceType === "formula" ? sourceId : null, dilutionId: null, neatGrams: String(weighedGramsOf(ing)) } });
   }
     const { data: families = [] } = useQuery({ queryKey: ["/api/olfactive-families"] });
   const options = sourceType === "material" ? materials : allFormulas;
@@ -2089,13 +2089,13 @@ function MaterialCardView({ materialId, onBack }: { materialId: string; onBack: 
                 className="flex justify-between items-center py-1 border-b border-border/30 last:border-0 text-xs"
               >
                 <span className="text-foreground">
-                  {d.name || `${fmtNum(d.dilutionPercent)}%`}
+                  {d.name || `${fmtNum(d.dilutionPercent, 6)}%`}
                   {d.solventName && (
                     <span className="text-muted-foreground ml-1">in {d.solventName}</span>
                   )}
                 </span>
                 <span className="text-muted-foreground font-mono">
-                  {fmtNum(d.dilutionPercent)}%
+                  {fmtNum(d.dilutionPercent, 6)}%
                 </span>
               </div>
             ))}

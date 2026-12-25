@@ -195,22 +195,10 @@ function CategoryManager() {
     },
   });
 
-  const reorderMut = useMutation({
-    mutationFn: (ids: string[]) => postJson("/api/formula-categories/reorder", { ids }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/formula-categories"] });
-    },
-  });
-
-  function handleMove(index: number, direction: -1 | 1) {
-    const reordered = moveItem(categories, index, direction);
-    reorderMut.mutate(reordered.map((c: any) => c.id));
-  }
-
   return (
     <div>
       <div className="flex justify-between items-center mb-3">
-        <p className="text-sm text-muted-foreground">Manage formula categories and ordering</p>
+        <p className="text-sm text-muted-foreground">Manage formula categories, listed alphabetically</p>
         <Button size="sm" onClick={() => { setShowAdd(true); setName(""); }} data-testid="button-add-category">
           <Plus size={14} className="mr-1" /> Add
         </Button>
@@ -219,28 +207,8 @@ function CategoryManager() {
         {categories.length === 0 && (
           <p className="text-sm text-muted-foreground py-8 text-center">No formula categories yet. Click Add to create one.</p>
         )}
-        {categories.map((c: any, i: number) => (
+        {categories.map((c: any) => (
           <div key={c.id} className="flex items-center gap-2 bg-card rounded p-2 border border-border group">
-            {/* Order arrows */}
-            <div className="flex flex-col">
-              <button
-                className="text-muted-foreground hover:text-foreground disabled:opacity-20 p-0 leading-none"
-                disabled={i === 0}
-                onClick={() => handleMove(i, -1)}
-                data-testid={`category-move-up-${c.id}`}
-              >
-                <ChevronUp size={14} />
-              </button>
-              <button
-                className="text-muted-foreground hover:text-foreground disabled:opacity-20 p-0 leading-none"
-                disabled={i === categories.length - 1}
-                onClick={() => handleMove(i, 1)}
-                data-testid={`category-move-down-${c.id}`}
-              >
-                <ChevronDown size={14} />
-              </button>
-            </div>
-
             {editId === c.id ? (
               <>
                 <Input value={name} onChange={e => setName(e.target.value)} className="h-7 text-sm flex-1" />
@@ -250,7 +218,6 @@ function CategoryManager() {
             ) : (
               <>
                 <span className="text-sm flex-1">{c.name}</span>
-                <span className="text-[10px] text-muted-foreground tabular-nums mr-2 opacity-0 group-hover:opacity-100">#{i + 1}</span>
                 <Button size="sm" variant="ghost" className="opacity-0 group-hover:opacity-100 h-7 w-7 p-0" onClick={() => { setEditId(c.id); setName(c.name); }}>
                   <Pencil size={12} />
                 </Button>

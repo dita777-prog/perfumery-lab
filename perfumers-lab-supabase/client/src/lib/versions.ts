@@ -5,7 +5,7 @@
  * Shares are always computed from grams: the stored percentInFormula goes stale
  * when a formula is duplicated and then edited.
  */
-import { neatMultiplierFor, weighedGramsOf, type DilutionLike } from "./dilution";
+import { statedNeatGrams, weighedGramsOf, type DilutionLike } from "./dilution";
 
 export type FormulaNode = { id: string; name: string; parentFormulaId?: string | null; [key: string]: any };
 export type IngredientRow = {
@@ -70,16 +70,6 @@ export function familyOf(id: string, formulas: FormulaNode[]): FormulaNode[] {
     .sort((x, y) => String(x.createdAt ?? "").localeCompare(String(y.createdAt ?? "")));
 }
 
-function neatOf(ing: IngredientRow, dilutions: DilutionLike[]): number {
-  const weighed = weighedGramsOf(ing);
-  // The dilution wins over stored neatGrams, which is often empty on newer rows.
-  if (ing.dilutionId && dilutions.some((d) => d.id === ing.dilutionId)) {
-    return weighed * neatMultiplierFor(ing, dilutions);
-  }
-  const stored = parseFloat(String(ing.neatGrams ?? ""));
-  return Number.isFinite(stored) ? stored : weighed;
-}
-
 export const totalWeighed = (c: Composition) => Array.from(c.values()).reduce((s, i) => s + i.weighed, 0);
 /** Pure aromatic mass, solvents excluded. */
 export const totalNeat = (c: Composition) =>
@@ -87,9 +77,8 @@ export const totalNeat = (c: Composition) =>
 
 /**
  * Composition of a formula with nested formulas broken down to materials.
- * A nested formula keeps its weighed mass; its pure mass is capped by the
- * dilution on the row. A formula made of 10% dilutions and used "at 10%" is
- * therefore not diluted twice, while a neat one used at 10% is.
+ * A nested formula keeps its weighed mass. Its pure mass is what the row states
+ * (dilution or stored neatGrams); without that, the nested formula's own strength.
  */
 export function composeFormula(formulaId: string, ctx: CompositionContext, path: string[] = []): Composition {
   const out: Composition = new Map();
@@ -106,7 +95,7 @@ export function composeFormula(formulaId: string, ctx: CompositionContext, path:
 
   for (const ing of ctx.ingredientsByFormula.get(formulaId) ?? []) {
     const weighed = weighedGramsOf(ing);
-    const neat = neatOf(ing, ctx.dilutions);
+    const stated = statedNeatGrams(ing, ctx.dilutions);
     const dilution = ctx.dilutions.find((d) => d.id === ing.dilutionId);
 
     if (!ing.materialId && ing.sourceFormulaId) {
@@ -115,10 +104,10 @@ export function composeFormula(formulaId: string, ctx: CompositionContext, path:
         : composeFormula(ing.sourceFormulaId, ctx, [...path, formulaId]);
       const mass = totalWeighed(nested);
       if (mass > 0) {
-        const own = Array.from(nested.values()).reduce((s, i) => s + i.neat, 0) / mass;
-        const used = weighed > 0 ? neat / weighed : 1;
-        const cap = own > 0 ? Math.min(1, used / own) : 1;
-        nested.forEach((i) => add({ ...i, weighed: (i.weighed / mass) * weighed, neat: (i.neat / mass) * weighed * cap }));
+        const own = (totalNeat(nested) / mass) * weighed;
+        const strength = stated !== null && own > 0 ? stated / own : 1;
+        nested.forEach((i: CompositionItem) =>
+          add({ ...i, weighed: (i.weighed / mass) * weighed, neat: (i.neat / mass) * weighed * strength }));
         continue;
       }
     }
@@ -130,13 +119,37 @@ export function composeFormula(formulaId: string, ctx: CompositionContext, path:
       materialId: ing.materialId ?? null,
       formulaId: ing.materialId ? null : ing.sourceFormulaId ?? null,
       weighed,
-      neat,
+      neat: stated ?? weighed,
       solvent: !!material?.treatAsSolvent,
       role: role === "unknown" ? null : role,
       dilutionNames: dilution?.name ? [dilution.name.trim()] : [],
     });
   }
   return out;
+}
+
+/** Nested formulas whose strength the row does not state, so it has to come from their own recipe. */
+export function unstatedFormulaIds(rows: IngredientRow[], dilutions: DilutionLike[]): string[] {
+  const ids = rows
+    .filter((r) => !r.materialId && r.sourceFormulaId && statedNeatGrams(r, dilutions) === null)
+    .map((r) => r.sourceFormulaId as string);
+  return Array.from(new Set(ids)).sort();
+}
+
+/** Rows with a neatGrams that all formula math can rely on. The input is not changed. */
+export function withNeatGrams<T extends IngredientRow>(rows: T[], ctx: CompositionContext): T[] {
+  return rows.map((row) => {
+    let neat = statedNeatGrams(row, ctx.dilutions);
+    if (neat === null) {
+      neat = weighedGramsOf(row);
+      if (!row.materialId && row.sourceFormulaId) {
+        const nested = composeFormula(row.sourceFormulaId, ctx);
+        const mass = totalWeighed(nested);
+        if (mass > 0) neat *= totalNeat(nested) / mass;
+      }
+    }
+    return { ...row, neatGrams: String(neat) };
+  });
 }
 
 /** Compares two compositions by share: of the weighed mass, or of the pure mass without solvents. */

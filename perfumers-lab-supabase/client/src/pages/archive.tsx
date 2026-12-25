@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { useToast } from "@/hooks/use-toast";
 import { patchJson, recalcPercents, fmtGrams, fmtPercent, fmtNum } from "@/lib/api";
 import { neatGramsOf, weighedGramsOf } from "@/lib/dilution";
+import { useFormulaIngredients } from "@/lib/ingredients";
 
 export default function ArchivePage() {
   const { toast } = useToast();
@@ -188,9 +189,7 @@ function ArchivedFormulaView({
   onRestoreClick: () => void;
   onClose: () => void;
 }) {
-  const { data: ingredients = [] } = useQuery<any[]>({
-    queryKey: ["/api/formulas", formula.id, "ingredients"],
-  });
+  const ingredients = useFormulaIngredients(formula.id);
   const { data: materials = [] } = useQuery<any[]>({ queryKey: ["/api/materials"] });
   const { data: dilutions = [] } = useQuery<any[]>({ queryKey: ["/api/dilutions"] });
   const { data: allFormulas = [] } = useQuery<any[]>({ queryKey: ["/api/formulas"] });
@@ -228,7 +227,7 @@ function ArchivedFormulaView({
   function dilutionLabel(ing: any) {
     if (ing.dilutionId) {
       const dil = dilutions.find((d: any) => d.id === ing.dilutionId);
-      return dil ? `${fmtNum(dil.dilutionPercent)}%` : "?";
+      return dil ? `${fmtNum(dil.dilutionPercent, 6)}%` : "?";
     }
     return "100%";
   }

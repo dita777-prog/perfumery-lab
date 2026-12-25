@@ -762,7 +762,7 @@ function MaterialDetail({ material, families, sources, suppliers }: any) {
                   }
                   return (
                     <div key={d.id} className="flex items-center gap-2 py-1.5 px-2 rounded hover:bg-secondary/30 group text-sm">
-                      <span className="font-mono w-20 text-right shrink-0">{fmtNum(d.dilutionPercent)} %</span>
+                      <span className="font-mono w-20 text-right shrink-0">{fmtNum(d.dilutionPercent, 6)} %</span>
                       {d.solventName && <span className="text-muted-foreground text-xs">in {d.solventName}</span>}
                       <DilutionDatePicker dilution={d} materialId={material.id} updateMut={updateDilutionMut} />
                       <span className="flex-1" />
@@ -1152,7 +1152,7 @@ function DilutionsTab({ materialId, dilutions, materialName }: any) {
                   {d.notes && <p className="text-[11px] text-muted-foreground mt-1">{d.notes}</p>}
                 </div>
                 <div className="flex items-center gap-2">
-                  <Badge variant="secondary">{fmtNum(d.dilutionPercent)} %</Badge>
+                  <Badge variant="secondary">{fmtNum(d.dilutionPercent, 6)} %</Badge>
                   {!d.isPure && (
                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                       <Button size="sm" variant="ghost" className="h-6 w-6 p-0" onClick={() => { setEditId(d.id); }}>
@@ -1234,7 +1234,7 @@ function DilutionForm({ materialId, existing, onClose }: any) {
     <div className="bg-card rounded-lg p-3 border border-[hsl(183,70%,36%)]/40 space-y-2">
       <p className="text-xs font-medium text-[hsl(183,70%,50%)]">{existing ? "Edit Dilution" : "New Dilution"}</p>
       <div className="grid grid-cols-2 gap-2">
-        <Input placeholder="Dilution % (e.g. 10)" value={dilutionPercent} onChange={e => setDilutionPercent(e.target.value)} className="h-8 text-xs" type="number" step="0.1" />
+        <Input placeholder="Dilution % (e.g. 10)" value={dilutionPercent} onChange={e => setDilutionPercent(e.target.value)} className="h-8 text-xs" type="number" step="any" />
         <Input placeholder="Solvent (e.g. Ethanol)" value={solventName} onChange={e => setSolventName(e.target.value)} className="h-8 text-xs" />
       </div>
       <Input placeholder={autoName ? `Label: ${autoName}` : "Custom label (optional)"} value={name} onChange={e => setName(e.target.value)} className="h-8 text-xs" />
