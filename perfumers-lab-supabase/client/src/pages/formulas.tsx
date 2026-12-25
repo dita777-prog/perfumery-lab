@@ -960,7 +960,7 @@ function IngredientTable({ formulaId, enriched, ingredients, materials, material
   function getIngredientDilutionLabel(ing: any) {
     if (ing.dilutionId) {
       const dil = dilutions.find((d: any) => d.id === ing.dilutionId);
-      return dil ? `${fmtNum(dil.dilutionPercent)}%` : "?";
+      return dil ? `${fmtNum(dil.dilutionPercent, 6)}%` : "?";
     }
       // Default je 100% (NEAT) pro materiály i formuly/accordy
   return "100%";
@@ -1081,7 +1081,7 @@ function IngredientTable({ formulaId, enriched, ingredients, materials, material
                     >
                       <option value="__pure__">100% (pure)</option>
                       {matDilutions.map((d: any) => (
-                        <option key={d.id} value={d.id}>{fmtNum(d.dilutionPercent)}%{d.solventName ? ` in ${d.solventName}` : ''}</option>
+                        <option key={d.id} value={d.id}>{fmtNum(d.dilutionPercent, 6)}%{d.solventName ? ` in ${d.solventName}` : ''}</option>
                       ))}
                     </select>
                   ) : (
@@ -1112,15 +1112,15 @@ className={ (matDilutions.length > 0 || ing.sourceFormulaId) ? 'cursor-pointer h
                   ) : (
                     <span
                       className="font-mono text-xs cursor-pointer hover:text-[hsl(183,70%,50%)] hover:underline decoration-dotted"
-                      onClick={() => { setEditingGrams(ing.id); setGramsValue(weighedGramsOf(ing).toFixed(3).replace(".", ",")); }}
+                      onClick={() => { setEditingGrams(ing.id); setGramsValue(weighedGramsOf(ing).toFixed(4).replace(".", ",")); }}
                     >
                       {fmtGrams(weighedGramsOf(ing))}
                     </span>
                   )}
                 </td>
 
-                <td className="text-right p-2 font-mono text-xs">{fmtGrams(neatGramsOf(ing))}</td>
-                <td className="text-right p-2 font-mono text-xs">{fmtPercent(ing.percentInFormula)}</td>
+                <td className="text-right p-2 whitespace-nowrap font-mono text-xs">{fmtGrams(neatGramsOf(ing))}</td>
+                <td className="text-right p-2 whitespace-nowrap font-mono text-xs">{fmtPercent(ing.percentInFormula)}</td>
 
                 {/* Sklad — barevný stav zásoby vůči potřebě aktuální šarže */}
                 <td className="text-right p-2 pr-3">
@@ -2089,13 +2089,13 @@ function MaterialCardView({ materialId, onBack }: { materialId: string; onBack: 
                 className="flex justify-between items-center py-1 border-b border-border/30 last:border-0 text-xs"
               >
                 <span className="text-foreground">
-                  {d.name || `${fmtNum(d.dilutionPercent)}%`}
+                  {d.name || `${fmtNum(d.dilutionPercent, 6)}%`}
                   {d.solventName && (
                     <span className="text-muted-foreground ml-1">in {d.solventName}</span>
                   )}
                 </span>
                 <span className="text-muted-foreground font-mono">
-                  {fmtNum(d.dilutionPercent)}%
+                  {fmtNum(d.dilutionPercent, 6)}%
                 </span>
               </div>
             ))}

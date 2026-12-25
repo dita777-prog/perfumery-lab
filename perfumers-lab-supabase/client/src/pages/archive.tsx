@@ -227,7 +227,7 @@ function ArchivedFormulaView({
   function dilutionLabel(ing: any) {
     if (ing.dilutionId) {
       const dil = dilutions.find((d: any) => d.id === ing.dilutionId);
-      return dil ? `${fmtNum(dil.dilutionPercent)}%` : "?";
+      return dil ? `${fmtNum(dil.dilutionPercent, 6)}%` : "?";
     }
     return "100%";
   }

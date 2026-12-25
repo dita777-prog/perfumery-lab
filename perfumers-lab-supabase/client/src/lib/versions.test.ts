@@ -4,6 +4,7 @@ import {
   type CompositionContext, type IngredientRow,
 } from "./versions";
 import { neatGramsForWeight } from "./dilution";
+import { fmtGrams, fmtPercent, scaleByFactor } from "./api";
 
 const ing = (formulaId: string, materialId: string | null, grams: number, extra: Partial<IngredientRow> = {}): IngredientRow =>
   ({ formulaId, materialId, gramsAsWeighed: String(grams), ...extra });
@@ -80,6 +81,24 @@ describe("withNeatGrams", () => {
   it("fills missing and corrects outdated pure mass from the dilution", () => {
     expect(neat([ing("a", "x", 0.2, { dilutionId: "d10" }), ing("a", "x", 0.005, { dilutionId: "d10", neatGrams: "0.000" })]))
       .toEqual([expect.closeTo(0.02), expect.closeTo(0.0005)]);
+  });
+
+  it("applies each row's own dilution, down to 0.001%", () => {
+    const dilutions = [["d50", "50"], ["d10", "10"], ["d1", "1"], ["d001", "0.001"]].map(([id, dilutionPercent]) => ({
+      id, dilutionPercent, neatMultiplier: String(Number(dilutionPercent) / 100),
+    }));
+    const rows = dilutions.map((d) => ing("a", d.id, 0.2, { dilutionId: d.id }));
+    const got = withNeatGrams(rows, { ingredientsByFormula: new Map(), materials: [], dilutions });
+    expect(got.map((r) => Number(r.neatGrams))).toEqual([0.1, 0.02, 0.002, 0.000002].map((n) => expect.closeTo(n, 10)));
+    expect(Number((scaleByFactor(got, 0.1) as any[])[3].neatGrams)).toBeCloseTo(0.0000002, 10);
+  });
+
+  it("shows tiny amounts instead of zero", () => {
+    expect(fmtGrams(0.000005)).toBe("0,0000050 g");
+    expect(fmtGrams(0.0123)).toBe("0,012 g");
+    expect(fmtGrams(0)).toBe("0,000 g");
+    expect(fmtPercent(0.0004)).toBe("0,0004 %");
+    expect(fmtPercent(8.644)).toBe("8,64 %");
   });
 
   it("keeps the stored strength of a material without a dilution", () => {

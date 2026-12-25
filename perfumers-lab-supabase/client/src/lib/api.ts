@@ -256,7 +256,7 @@ export function scaleToTotalWeight(ingredients: any[], targetWeight: number) {
   return ingredients.map(i => ({
     ...i,
     gramsAsWeighed: String((parseFloat(i.gramsAsWeighed || "0") * factor).toFixed(4)),
-    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(6)),
+    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(10)),
   }));
 }
 
@@ -264,7 +264,7 @@ export function scaleByFactor(ingredients: any[], factor: number) {
   return ingredients.map(i => ({
     ...i,
     gramsAsWeighed: String((parseFloat(i.gramsAsWeighed || "0") * factor).toFixed(4)),
-    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(6)),
+    neatGrams: String((parseFloat(i.neatGrams || "0") * factor).toFixed(10)),
   }));
 }
 
@@ -290,7 +290,7 @@ export function scaleToAbsolutePercent<T extends SolventIngredient>(
       return {
         ...i,
         gramsAsWeighed: String((parseFloat((i.gramsAsWeighed ?? "0") as string) * factor).toFixed(4)),
-        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * factor).toFixed(6)),
+        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * factor).toFixed(10)),
       };
     }),
     concentrateWeight,
@@ -318,7 +318,7 @@ export function scalePercentByFactor<T extends SolventIngredient>(
       return {
         ...i,
         gramsAsWeighed: String((parseFloat((i.gramsAsWeighed ?? "0") as string) * f).toFixed(4)),
-        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * f).toFixed(6)),
+        neatGrams: String((parseFloat((i.neatGrams ?? "0") as string) * f).toFixed(10)),
       };
     }),
     concentrateWeight,
@@ -344,7 +344,7 @@ export function recalcPercents<T extends SolventIngredient>(
     const totalNeat = ingredients.reduce((sum, i) => sum + ingNeat(i), 0);
     return ingredients.map((i) => ({
       ...i,
-      percentInFormula: totalNeat > 0 ? String(((ingNeat(i) / totalNeat) * 100).toFixed(2)) : "0",
+      percentInFormula: totalNeat > 0 ? String(((ingNeat(i) / totalNeat) * 100).toFixed(8)) : "0",
     }));
   }
   const { aromaticNeat, solventNeat } = splitAromaticSolventMass(ingredients, materials);
@@ -358,7 +358,7 @@ export function recalcPercents<T extends SolventIngredient>(
     } else {
       pct = aromaticNeat > 0 ? (neat / aromaticNeat) * 100 : 0;
     }
-    return { ...i, percentInFormula: String(pct.toFixed(2)) };
+    return { ...i, percentInFormula: String(pct.toFixed(8)) };
   });
 }
 
@@ -418,16 +418,23 @@ export function fmtNum(n: string | number | null | undefined, decimals = 2): str
   return parts.length > 1 ? parts[0] + "," + parts[1] : parts[0];
 }
 
+/** Decimals to show: a strong material at 0.001% would otherwise read as zero. */
+function decimalsFor(num: number, decimals: number): number {
+  const abs = Math.abs(num);
+  if (!(abs >= 1e-8 && abs < 0.5 * 10 ** -decimals)) return decimals;
+  return Math.min(9, 1 - Math.floor(Math.log10(abs)));
+}
+
 export function fmtGrams(n: string | number | null | undefined): string {
   if (n === null || n === undefined || n === "") return "0,000 g";
   const num = typeof n === "string" ? parseFloat(n) : n;
   if (isNaN(num)) return "0,000 g";
-  let s = num.toFixed(3);
+  let s = num.toFixed(decimalsFor(num, 3));
   const parts = s.split(".");
   parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, "\u00A0");
   return parts[0] + "," + parts[1] + " g";
 }
 
 export function fmtPercent(n: string | number | null | undefined): string {
-  return fmtNum(n, 2) + " %";
+  return fmtNum(n, decimalsFor(Number(n), 2)) + " %";
 }
