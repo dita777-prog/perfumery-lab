@@ -1,10 +1,13 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import {
   composeFormula, countStatuses, diffCompositions, familyOf, layoutTree, rootIdOf, totalNeat, totalWeighed, unstatedFormulaIds, withNeatGrams,
   type CompositionContext, type IngredientRow,
 } from "./versions";
 import { neatGramsForWeight } from "./dilution";
 import { fmtGrams, fmtPercent, scaleByFactor } from "./api";
+
+// api.ts loads the client, which needs environment variables the tests do not have.
+vi.mock("./supabase", () => ({ supabase: {} }));
 
 const ing = (formulaId: string, materialId: string | null, grams: number, extra: Partial<IngredientRow> = {}): IngredientRow =>
   ({ formulaId, materialId, gramsAsWeighed: String(grams), ...extra });
